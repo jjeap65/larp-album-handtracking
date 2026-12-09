@@ -1,6 +1,6 @@
 # Album Lens: notas para Claude
 
-Pieza de arte digital interactivo en Python (OpenCV + MediaPipe Tasks) de Juanjo. Responde siempre en **español**; los comentarios y docstrings del código también van en español.
+Pieza de arte digital interactivo de Juanjo con dos versiones que comparten el arte: **Python** (OpenCV + MediaPipe Tasks, en la raíz) y **web** (WebGL2 + MediaPipe Tasks para JS, en `web/`, publicada en GitHub Pages). Responde siempre en **español**; los comentarios y docstrings del código también van en español.
 
 ## Qué hace (decisiones ya tomadas con Juanjo; no cambiarlas sin preguntar)
 - La webcam en espejo, a 1280x720, es el **fondo**.
@@ -13,6 +13,14 @@ Pieza de arte digital interactivo en Python (OpenCV + MediaPipe Tasks) de Juanjo
 - Cada disco tiene un **color de marco**: borde más una placa sólida desplazada detrás.
 - **Timecode estilo TouchDesigner** (`HH:MM:SS:FF` a 60 fps + n° de frame) arriba a la izquierda.
 
+### Solo en la versión web
+- **Dos perfiles de gestos**, elegidos automáticamente según el dispositivo y cambiables con el botón *Modo*:
+  - **escritorio**: el de Python
+  - **móvil**: la mano libre encuadra con **pulgar e índice** (las esquinas del rectángulo); un **toque** en la pantalla estampa; **mantener presionado 1,5 s** borra
+- Al tocar, si la mano se perdió hace menos de 0,5 s, se estampa el último encuadre válido.
+- **Orientación:** al girar el teléfono **todo se reacomoda**. El lienzo sigue la proporción de la pantalla (lado largo 1280), las cartas guardan su rect **normalizado** y se reubican en proporción, y cada estilo recompone su layout para el nuevo w×h.
+- **Cámara móvil:** frontal por defecto (en espejo), con botón para la trasera (sin espejo).
+
 ## Arquitectura
 | Archivo | Rol |
 |---|---|
@@ -24,8 +32,15 @@ Pieza de arte digital interactivo en Python (OpenCV + MediaPipe Tasks) de Juanjo
 | `collage.py` | `Card` / `Collage`: render de cada lente, placa, borde y animación "pop" |
 | `hud.py` | Panel de timecode, rectángulo verde, arco de reset, landmarks de debug |
 | `tools/`, `tests/` | Verificación sin webcam (ver abajo) |
+| `tools/export_web_assets.py` | Exporta a `web/assets/` las texturas, LUTs, `albums.json` y `layout.json` (todos los `LAYOUT` + config) |
+| `web/js/gestures/` | `geometry.js` (port de gestures.py), `desktop.js` (dos manos), `mobile.js` (encuadre + toques). Lógica pura, testeada con `node:test` |
+| `web/js/render/` | `renderer.js` (WebGL2: video de fondo, placa/borde, máscara suavizada, blur), `common.js` (GLSL compartido y port de layout) y un archivo por estilo en `styles/` |
+| `web/js/main.js` | Loop, perfiles, toques, teclado, orientación, hooks de test (`?test=1`) |
+| `web/vendor/` | MediaPipe JS + wasm + modelos. **No se versiona**: `node web/scripts/fetch_vendor.mjs` |
 
 `mp.solutions` **no existe** en las versiones actuales de mediapipe: usar siempre la API de Tasks.
+
+**Una sola fuente de verdad:** cada estilo de Python tiene un diccionario `LAYOUT` con todos sus valores relativos. La web los lee desde `web/assets/layout.json`. Al cambiar un `LAYOUT`, `config.py` o una portada, ejecuta `python tools/export_web_assets.py` y commitea `web/assets/`.
 
 ## Receta: agregar un disco
 1. Guardar la portada como `assets/covers/NN.jpg`, con el siguiente número.
@@ -37,7 +52,11 @@ Pieza de arte digital interactivo en Python (OpenCV + MediaPipe Tasks) de Juanjo
    - Reutilizar `learn_luma_lut`, `crop_to_fill`, `soft_mask`, `Grain`, `Sticker.patch`, `make_patch` y `blend_patches`.
 4. Registrarla en `STYLE_CLASSES` y agregar un `Album(...)` en `config.ALBUMS`, con un color de marco que contraste con la portada (en BGR).
 5. Verificar con las herramientas de abajo, revisar el contact sheet y mandarle a Juanjo el contact sheet y el preview.
-6. Actualizar la tabla de discos del README.
+6. **Web:**
+   - Ejecutar `python tools/export_web_assets.py`. Si el estilo usa texturas nuevas, agregarlas al exportador y a `IMAGES` en `web/js/main.js`.
+   - Crear `web/js/render/styles/<estilo>.js`, que porta `build_static` (con `SizeCache` y los helpers de `common.js`) y `render` en GLSL. Registrarlo en `STYLE_FACTORIES` de `renderer.js`.
+   - Comparar con Python: contact sheet web vs Python con los mismos rectángulos, usando `?camera=back` para que no haya espejo.
+7. Actualizar la tabla de discos del README.
 
 ## Dónde estás corriendo
 Este repo se trabaja en dos lugares. Antes de instalar o probar algo, identifica cuál es:
@@ -77,8 +96,25 @@ El frame de prueba (`tools/standin.py`) es la foto de la portada 02 en gris; no 
 - `python main.py` con webcam no es posible aquí. Para probar el loop real: `xvfb-run -a python tools/smoke_main.py` → `main() returned cleanly after 95 frames`.
 - Mandarle a Juanjo el contact sheet o el preview para que valide el look. Los gestos los confirma él en local.
 
+## Verificación de la web
+```bash
+node --test "tests/web/*.test.mjs"      # gestos escritorio + móvil
+node web/scripts/fetch_vendor.mjs       # una vez (en la nube: NODE_USE_ENV_PROXY=1 node …)
+node tests/web/e2e.mjs                  # Chromium + cámara simulada → capturas en docs/web/
+python -m http.server 8000 --directory web   # para mirarla a mano en http://localhost:8000
+```
+- Parámetros de URL para pruebas:
+  - `?mode=mobile|desktop` (perfil)
+  - `?camera=front|back`
+  - `?test=1`: expone `window.__albumLens` con `injectHands`, `stamp(nrect, album)`, `clear`, `setProfile` y `state()`
+- El e2e necesita Playwright:
+  - **Nube:** ya viene instalado.
+  - **Local:** `npm i -D playwright && npx playwright install chromium`.
+- Sin GPU real, Chromium renderiza por software y corre a 1–20 fps. No sirve para medir rendimiento; eso solo se valida en un iPhone real.
+- **Publicación:** cada push a `main` que toque `web/` corre `.github/workflows/pages.yml` y publica en https://jjeap65.github.io/larp-album-handtracking/.
+
 ## Git
 - Repo: `jjeap65/larp-album-handtracking`, público.
 - Juanjo pidió **commits directo a `main`**, sin PR.
 - Hay dos lugares de trabajo: `git pull` antes de empezar y `git push` al terminar, para no pisar cambios.
-- No subir `models/*.task|*.tflite` (se descargan solos), `.venv/` ni `__pycache__`.
+- No subir `models/*.task|*.tflite` (se descargan solos), `web/vendor/`, `node_modules/`, `.venv/` ni `__pycache__`.

@@ -7,3 +7,7 @@ venv/
 # Los modelos de MediaPipe se descargan solos en la primera ejecución.
 models/*.task
 models/*.tflite
+
+# Versión web: MediaPipe y modelos se bajan con web/scripts/fetch_vendor.sh
+web/vendor/
+node_modules/

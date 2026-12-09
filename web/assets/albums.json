@@ -1,0 +1,38 @@
+[
+  {
+    "style": "mosaic",
+    "label": "MOSAICO",
+    "frame_rgb": [
+      0,
+      229,
+      255
+    ]
+  },
+  {
+    "style": "sepia",
+    "label": "SEPIA",
+    "frame_rgb": [
+      150,
+      110,
+      235
+    ]
+  },
+  {
+    "style": "silhouette",
+    "label": "SILUETA",
+    "frame_rgb": [
+      235,
+      35,
+      60
+    ]
+  },
+  {
+    "style": "night",
+    "label": "NOCHE AZUL",
+    "frame_rgb": [
+      170,
+      255,
+      40
+    ]
+  }
+]

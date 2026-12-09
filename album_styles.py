@@ -246,9 +246,20 @@ class AlbumArt:
 # 01 · Lienzo rojo + marco dorado con mosaico de la cámara
 # --------------------------------------------------------------------------
 class MosaicArt(AlbumArt):
-    WINDOW_REL = 0.40     # el marco ocupa el 40% de cada lado, centrado
-    FRAME_REL = 0.0107    # grosor del marco dorado (16 px sobre 1500)
-    CELLS = 10            # celdas del mosaico en el lado corto
+    # Valores relativos a la carta. La versión web los lee desde web/assets/layout.json
+    # (tools/export_web_assets.py), así que este diccionario es la fuente de verdad.
+    LAYOUT = {
+        "window_rel": 0.40,        # el marco ocupa el 40% de cada lado, centrado
+        "frame_rel": 0.0107,       # grosor del marco dorado (16 px sobre 1500)
+        "frame_min_px": 2,
+        "cells": 10,               # celdas del mosaico en el lado corto
+        "gold_light_bgr": MOSAIC_GOLD_LIGHT,
+        "gold_dark_bgr": MOSAIC_GOLD_DARK,
+        "saturation": 1.35,        # S *= saturation
+        "value_gain": 1.1,         # V = (V - 128) * value_gain + value_offset
+        "value_offset": 140,
+        "sticker": {"width_rel": 0.132, "anchor": "br", "mx_rel": 0.025, "my_rel": 0.025},
+    }
 
     def __init__(self, *args) -> None:
         super().__init__(*args)
@@ -256,41 +267,46 @@ class MosaicArt(AlbumArt):
         self.canvas_src = self.cover[y0:y1, x0:x1].copy()
 
     def build_static(self, w: int, h: int):
+        L = self.LAYOUT
         base = crop_to_fill(self.canvas_src, w, h)
         m = min(w, h)
-        fw, fh = max(8, int(round(w * self.WINDOW_REL))), max(8, int(round(h * self.WINDOW_REL)))
+        fw, fh = max(8, int(round(w * L["window_rel"]))), max(8, int(round(h * L["window_rel"])))
         fx, fy = (w - fw) // 2, (h - fh) // 2
-        th = max(2, int(round(self.FRAME_REL * m)))
+        th = max(L["frame_min_px"], int(round(L["frame_rel"] * m)))
 
         # Marco dorado con el gradiente diagonal del original:
         # claro en las esquinas sup-izq/inf-der, oscuro en las otras dos.
         u = np.linspace(0, 1, fw, dtype=np.float32)[None, :]
         v = np.linspace(0, 1, fh, dtype=np.float32)[:, None]
         k = np.abs(u - v)[..., None]
-        light = np.array(MOSAIC_GOLD_LIGHT, np.float32)
-        dark = np.array(MOSAIC_GOLD_DARK, np.float32)
+        light = np.array(L["gold_light_bgr"], np.float32)
+        dark = np.array(L["gold_dark_bgr"], np.float32)
         gold = (light * (1 - k) + dark * k).astype(np.uint8)
         base[fy:fy + fh, fx:fx + fw] = gold
 
         window = (fx + th, fy + th, fx + fw - th, fy + fh - th)
-        patches = [p for p in [self.sticker.patch(w, h, 0.132, "br", 0.025, 0.025)] if p]
+        st = L["sticker"]
+        patches = [p for p in [self.sticker.patch(w, h, st["width_rel"], st["anchor"],
+                                                  st["mx_rel"], st["my_rel"])] if p]
         return base, window, patches
 
     def render(self, crop, mask, t):
         h, w = crop.shape[:2]
         base, (x0, y0, x1, y1), patches = self.static(w, h)
         out = base.copy()
+        L = self.LAYOUT
         iw, ih = x1 - x0, y1 - y0
         if iw > 2 and ih > 2:
+            n = L["cells"]
             if iw >= ih:
-                rows, cols = self.CELLS, max(1, round(self.CELLS * iw / ih))
+                rows, cols = n, max(1, round(n * iw / ih))
             else:
-                cols, rows = self.CELLS, max(1, round(self.CELLS * ih / iw))
+                cols, rows = n, max(1, round(n * ih / iw))
             # Toda la lente se reduce a una grilla de bloques (como la portada).
             small = cv2.resize(crop, (cols, rows), interpolation=cv2.INTER_AREA)
             hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV).astype(np.float32)
-            hsv[..., 1] = np.clip(hsv[..., 1] * 1.35, 0, 255)
-            hsv[..., 2] = np.clip((hsv[..., 2] - 128) * 1.1 + 140, 0, 255)
+            hsv[..., 1] = np.clip(hsv[..., 1] * L["saturation"], 0, 255)
+            hsv[..., 2] = np.clip((hsv[..., 2] - 128) * L["value_gain"] + L["value_offset"], 0, 255)
             small = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
             out[y0:y1, x0:x1] = cv2.resize(small, (iw, ih), interpolation=cv2.INTER_NEAREST)
         return blend_patches(out, patches)
@@ -301,13 +317,26 @@ class MosaicArt(AlbumArt):
 # --------------------------------------------------------------------------
 class SepiaArt(AlbumArt):
     needs_mask = True
-    PAPER = (246, 249, 252)  # blanco apenas cálido
+    LAYOUT = {
+        "paper_bgr": (246, 249, 252),     # blanco apenas cálido
+        "crack_bgr": (225, 232, 240),
+        "crack_alpha": 0.6,
+        "mask_sigma_rel": 0.012,          # bordes suaves de la persona
+        "grain": 5,
+        "clahe_clip": 2.2,
+        "clahe_tiles": 6,
+        "logo": {"max_w_rel": 0.4625, "max_h_rel": 0.13, "right_rel": 0.0175, "top_rel": 0.025},
+        "title": {"max_w_rel": 0.635, "max_h_rel": 0.075, "center_x_rel": 0.5075, "bottom_rel": 0.025},
+        # El sticker va a la derecha, con su base `gap_rel` (× lado menor) sobre el título.
+        "sticker": {"width_rel": 0.156, "anchor": "br", "mx_rel": 0.0275, "gap_rel": 0.011},
+    }
 
     def __init__(self, *args) -> None:
         super().__init__(*args)
         gray = cv2.cvtColor(self.cover, cv2.COLOR_BGR2GRAY)
         self.lut = learn_luma_lut(self.cover, valid=gray < 236).reshape(256, 1, 3)
-        self.clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(6, 6))
+        tiles = self.LAYOUT["clahe_tiles"]
+        self.clahe = cv2.createCLAHE(clipLimit=self.LAYOUT["clahe_clip"], tileGridSize=(tiles, tiles))
         self.logo_bgr, self.logo_a = self._extract_logo()
         self.title_bgr, self.title_a = self._extract_title()
         self.cracks = self._make_cracks()
@@ -363,29 +392,35 @@ class SepiaArt(AlbumArt):
 
     # -- capas estáticas -----------------------------------------------------
     def build_static(self, w: int, h: int):
+        L = self.LAYOUT
         patches: list[Patch] = []
         m = min(w, h)
         # Logo arriba a la derecha (46% del ancho, alto máx. 13% de la carta).
+        lo = L["logo"]
         lh, lw = self.logo_a.shape
-        size = fit_size(lw, lh, 0.4625 * w, 0.13 * h)
+        size = fit_size(lw, lh, lo["max_w_rel"] * w, lo["max_h_rel"] * h)
         p = make_patch(self.logo_bgr, self.logo_a, size,
-                       w - size[0] - int(0.0175 * w), int(0.025 * h))
+                       w - size[0] - int(lo["right_rel"] * w), int(lo["top_rel"] * h))
         if p:
             patches.append(p)
         # Título centrado abajo (63% del ancho, alto máx. 7.5%).
+        ti = L["title"]
         th, tw = self.title_a.shape
-        size = fit_size(tw, th, 0.635 * w, 0.075 * h)
-        title_top = h - int(0.025 * h) - size[1]
-        p = make_patch(self.title_bgr, self.title_a, size, int(0.5075 * w - size[0] / 2), title_top)
+        size = fit_size(tw, th, ti["max_w_rel"] * w, ti["max_h_rel"] * h)
+        title_top = h - int(ti["bottom_rel"] * h) - size[1]
+        p = make_patch(self.title_bgr, self.title_a, size,
+                       int(ti["center_x_rel"] * w - size[0] / 2), title_top)
         if p:
             patches.append(p)
         # Sticker a la derecha, justo encima del título.
-        sp = self.sticker.patch(w, h, 0.156, "br", 0.0275, 0.0, bottom=title_top - int(0.011 * m))
+        st = L["sticker"]
+        sp = self.sticker.patch(w, h, st["width_rel"], st["anchor"], st["mx_rel"], 0.0,
+                                bottom=title_top - int(st["gap_rel"] * m))
         if sp:
             patches.append(sp)
-        cracks = crop_to_fill(self.cracks, w, h).astype(np.float32) / 255.0 * 0.6
-        paper = np.full((h, w, 3), self.PAPER, np.uint8)
-        crack_color = np.full((h, w, 3), (225, 232, 240), np.uint8)
+        cracks = crop_to_fill(self.cracks, w, h).astype(np.float32) / 255.0 * L["crack_alpha"]
+        paper = np.full((h, w, 3), L["paper_bgr"], np.uint8)
+        crack_color = np.full((h, w, 3), L["crack_bgr"], np.uint8)
         return patches, cracks, paper, crack_color
 
     def render(self, crop, mask, t):
@@ -393,11 +428,12 @@ class SepiaArt(AlbumArt):
         patches, cracks, paper, crack_color = self.static(w, h)
         gray = self.clahe.apply(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY))
         toned = cv2.LUT(cv2.merge((gray, gray, gray)), self.lut)       # duotono cobre
-        m = soft_mask(mask, 0.012) if mask is not None else np.ones((h, w), np.float32)
+        m = (soft_mask(mask, self.LAYOUT["mask_sigma_rel"]) if mask is not None
+             else np.ones((h, w), np.float32))
         out = cv2.blendLinear(toned, paper, m, 1.0 - m)                 # persona sobre papel
         crack_a = cracks * m                                             # grietas solo en la persona
         out = cv2.blendLinear(out, crack_color, 1.0 - crack_a, crack_a)
-        out = self.grain.apply(out, 5)
+        out = self.grain.apply(out, self.LAYOUT["grain"])
         return blend_patches(out, patches)
 
 
@@ -406,7 +442,14 @@ class SepiaArt(AlbumArt):
 # --------------------------------------------------------------------------
 class SilhouetteArt(AlbumArt):
     needs_mask = True
-    INK = (14, 11, 12)
+    LAYOUT = {
+        "ink_bgr": (14, 11, 12),
+        "mask_sigma_rel": 0.035,   # silueta muy difusa
+        "mask_gain": 1.3,          # núcleo sólido antes del desenfoque
+        "vignette": 0.06,          # oscurecimiento lateral del degradado
+        "grain": 9,
+        "sticker": {"width_rel": 0.187, "anchor": "bl", "mx_rel": 0.041, "my_rel": 0.039},
+    }
 
     def __init__(self, *args) -> None:
         super().__init__(*args)
@@ -419,9 +462,12 @@ class SilhouetteArt(AlbumArt):
         bg = np.repeat(col, w, axis=1).astype(np.float32)
         # Leve viñeta lateral para que no sea un degradado plano.
         x = np.linspace(-1, 1, w, dtype=np.float32)[None, :, None]
-        bg *= 1.0 - 0.06 * x ** 2
-        ink = np.full((h, w, 3), self.INK, np.uint8)
-        patches = [p for p in [self.sticker.patch(w, h, 0.187, "bl", 0.041, 0.039)] if p]
+        L = self.LAYOUT
+        bg *= 1.0 - L["vignette"] * x ** 2
+        ink = np.full((h, w, 3), L["ink_bgr"], np.uint8)
+        st = L["sticker"]
+        patches = [p for p in [self.sticker.patch(w, h, st["width_rel"], st["anchor"],
+                                                  st["mx_rel"], st["my_rel"])] if p]
         return np.clip(bg, 0, 255).astype(np.uint8), ink, patches
 
     def render(self, crop, mask, t):
@@ -429,9 +475,10 @@ class SilhouetteArt(AlbumArt):
         bg, ink, patches = self.static(w, h)
         if mask is None:
             mask = np.zeros((h, w), np.float32)
-        sil = soft_mask(mask, 0.035, gain=1.3)          # silueta muy difusa
+        L = self.LAYOUT
+        sil = soft_mask(mask, L["mask_sigma_rel"], gain=L["mask_gain"])
         out = cv2.blendLinear(bg, ink, 1.0 - sil, sil)
-        out = self.grain.apply(out, 9)
+        out = self.grain.apply(out, L["grain"])
         return blend_patches(out, patches)
 
 
@@ -440,38 +487,49 @@ class SilhouetteArt(AlbumArt):
 # --------------------------------------------------------------------------
 class NightArt(AlbumArt):
     needs_mask = True
-    LOFI = 3  # se procesa a 1/3 de resolución para el look de foto vieja
+    LAYOUT = {
+        "lofi": 3,                 # se procesa a 1/3 de resolución (look de foto vieja)
+        "sky_edge": 0.42,          # cielo más claro hasta el 42% superior
+        "bg": {"base": 0.04, "gain": 0.22, "sky": 0.20},   # luminancia del fondo
+        "figure": {"base": 0.40, "gain": 0.55},            # luminancia de la persona
+        "mask_sigma_rel": 0.006,
+        "bloom": {"threshold": 0.55, "gain": 0.6, "sigma_rel": 0.03},
+        "grain": 16,
+    }
 
     def __init__(self, *args) -> None:
         super().__init__(*args)
         self.lut = learn_luma_lut(self.cover).reshape(256, 1, 3)
 
     def build_static(self, w: int, h: int):
-        sh = max(1, h // self.LOFI)
+        sh = max(1, h // self.LAYOUT["lofi"])
         y = np.linspace(0, 1, sh, dtype=np.float32)[:, None]
-        sky = smoothstep(0.42, 0.0, y)  # cielo más claro en el tercio superior
+        sky = smoothstep(self.LAYOUT["sky_edge"], 0.0, y)  # cielo más claro arriba
         return sky
 
     def render(self, crop, mask, t):
+        L = self.LAYOUT
         h, w = crop.shape[:2]
-        sw, sh = max(1, w // self.LOFI), max(1, h // self.LOFI)
+        sw, sh = max(1, w // L["lofi"]), max(1, h // L["lofi"])
         sky = self.static(w, h)
         small = cv2.resize(crop, (sw, sh), interpolation=cv2.INTER_AREA)
         g = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
         if mask is not None:
             m = cv2.resize(mask, (sw, sh), interpolation=cv2.INTER_AREA)
-            m = cv2.GaussianBlur(m, (0, 0), max(0.6, 0.006 * min(sw, sh)))
+            m = cv2.GaussianBlur(m, (0, 0), max(0.6, L["mask_sigma_rel"] * min(sw, sh)))
         else:
             m = np.zeros_like(g)
-        bg_l = 0.04 + 0.22 * g + 0.20 * sky        # fondo: azules oscuros, cielo medio
-        fig_l = 0.40 + 0.55 * g                    # figura: azul claro → cian-blanco
+        bg, fig, bl = L["bg"], L["figure"], L["bloom"]
+        bg_l = bg["base"] + bg["gain"] * g + bg["sky"] * sky   # fondo: azules oscuros, cielo medio
+        fig_l = fig["base"] + fig["gain"] * g                  # figura: azul claro → cian-blanco
         lum = bg_l * (1 - m) + fig_l * m
-        bloom = cv2.GaussianBlur(np.clip(lum - 0.55, 0, 1), (0, 0), max(1.0, 0.03 * min(sw, sh)))
-        lum = np.clip(lum + 0.6 * bloom, 0, 1)
+        bloom = cv2.GaussianBlur(np.clip(lum - bl["threshold"], 0, 1), (0, 0),
+                                 max(1.0, bl["sigma_rel"] * min(sw, sh)))
+        lum = np.clip(lum + bl["gain"] * bloom, 0, 1)
         l8 = (lum * 255).astype(np.uint8)
         colored = cv2.LUT(cv2.merge((l8, l8, l8)), self.lut)
         out = cv2.resize(colored, (w, h), interpolation=cv2.INTER_LINEAR)
-        return self.grain.apply(out, 16, mono=False)
+        return self.grain.apply(out, L["grain"], mono=False)
 
 
 # ==========================================================================

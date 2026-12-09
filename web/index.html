@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <!-- iPhone: "Agregar a pantalla de inicio" abre a pantalla completa -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Album Lens">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <title>Album Lens</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Escenario: WebGL (video + cartas) y, encima, el HUD en 2D -->
+  <main id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="hud"></canvas>
+  </main>
+  <video id="video" playsinline muted autoplay></video>
+
+  <!-- Barra de botones (no estampa al tocarla) -->
+  <nav id="toolbar" hidden>
+    <button id="btn-camera" type="button" title="Cambiar cámara">⇄ Cámara</button>
+    <button id="btn-mode" type="button" title="Cambiar perfil de gestos">Modo</button>
+    <button id="btn-fullscreen" type="button" title="Pantalla completa">⛶</button>
+  </nav>
+
+  <!-- Pantalla de inicio: iOS exige un toque para encender la cámara -->
+  <section id="start" class="overlay">
+    <div class="panel">
+      <div class="tab">Timecode</div>
+      <h1>Album Lens</h1>
+      <p class="sub">Convierte lo que ve tu cámara en portadas de discos.</p>
+      <div id="howto"></div>
+      <button id="btn-start" type="button">Comenzar</button>
+      <p id="status" class="status"></p>
+      <p id="ios-hint" class="hint" hidden>
+        En iPhone, para verlo a pantalla completa: <b>Compartir → Agregar a pantalla de inicio</b>.
+      </p>
+    </div>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

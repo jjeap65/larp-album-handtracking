@@ -1,0 +1,156 @@
+{
+  "styles": {
+    "mosaic": {
+      "window_rel": 0.4,
+      "frame_rel": 0.0107,
+      "frame_min_px": 2,
+      "cells": 10,
+      "gold_light_rgb": [
+        252,
+        209,
+        103
+      ],
+      "gold_dark_rgb": [
+        208,
+        146,
+        58
+      ],
+      "saturation": 1.35,
+      "value_gain": 1.1,
+      "value_offset": 140,
+      "sticker": {
+        "width_rel": 0.132,
+        "anchor": "br",
+        "mx_rel": 0.025,
+        "my_rel": 0.025
+      }
+    },
+    "sepia": {
+      "paper_rgb": [
+        252,
+        249,
+        246
+      ],
+      "crack_rgb": [
+        240,
+        232,
+        225
+      ],
+      "crack_alpha": 0.6,
+      "mask_sigma_rel": 0.012,
+      "grain": 5,
+      "clahe_clip": 2.2,
+      "clahe_tiles": 6,
+      "logo": {
+        "max_w_rel": 0.4625,
+        "max_h_rel": 0.13,
+        "right_rel": 0.0175,
+        "top_rel": 0.025
+      },
+      "title": {
+        "max_w_rel": 0.635,
+        "max_h_rel": 0.075,
+        "center_x_rel": 0.5075,
+        "bottom_rel": 0.025
+      },
+      "sticker": {
+        "width_rel": 0.156,
+        "anchor": "br",
+        "mx_rel": 0.0275,
+        "gap_rel": 0.011
+      }
+    },
+    "silhouette": {
+      "ink_rgb": [
+        12,
+        11,
+        14
+      ],
+      "mask_sigma_rel": 0.035,
+      "mask_gain": 1.3,
+      "vignette": 0.06,
+      "grain": 9,
+      "sticker": {
+        "width_rel": 0.187,
+        "anchor": "bl",
+        "mx_rel": 0.041,
+        "my_rel": 0.039
+      }
+    },
+    "night": {
+      "lofi": 3,
+      "sky_edge": 0.42,
+      "bg": {
+        "base": 0.04,
+        "gain": 0.22,
+        "sky": 0.2
+      },
+      "figure": {
+        "base": 0.4,
+        "gain": 0.55
+      },
+      "mask_sigma_rel": 0.006,
+      "bloom": {
+        "threshold": 0.55,
+        "gain": 0.6,
+        "sigma_rel": 0.03
+      },
+      "grain": 16
+    }
+  },
+  "sticker_min_px": 24,
+  "app": {
+    "long_side": 1280,
+    "tc_fps": 60,
+    "max_cards": 8,
+    "pop_duration_s": 0.18,
+    "border_rel": 0.012,
+    "border_min_px": 3,
+    "plate_offset_rel": 0.07,
+    "plate_offset_px": [
+      8,
+      70
+    ],
+    "track_green_rgb": [
+      90,
+      225,
+      90
+    ],
+    "hud": {
+      "bg_rgb": [
+        28,
+        28,
+        28
+      ],
+      "edge_rgb": [
+        70,
+        70,
+        70
+      ],
+      "orange_rgb": [
+        220,
+        135,
+        60
+      ],
+      "text_rgb": [
+        165,
+        195,
+        235
+      ],
+      "muted_rgb": [
+        150,
+        150,
+        150
+      ]
+    }
+  },
+  "gestures": {
+    "pinch_on": 0.35,
+    "pinch_off": 0.5,
+    "pinch_frames": 3,
+    "corner_smoothing": 0.5,
+    "min_rect_size": 40,
+    "reset_hold_s": 1.5,
+    "reset_max_speed": 1.5
+  }
+}
