@@ -39,22 +39,46 @@ Pieza de arte digital interactivo en Python (OpenCV + MediaPipe Tasks) de Juanjo
 5. Verificar con las herramientas de abajo, revisar el contact sheet y mandarle a Juanjo el contact sheet y el preview.
 6. Actualizar la tabla de discos del README.
 
-## Verificación (el contenedor no tiene webcam)
-```bash
-# requisitos del contenedor (si el entorno no los trae ya)
-apt-get install -y libegl1 libgles2 xvfb
-pip install -r requirements.txt
+## Dónde estás corriendo
+Este repo se trabaja en dos lugares. Antes de instalar o probar algo, identifica cuál es:
 
+- **Local:** Claude Code en VS Code, en el computador de Juanjo (Mac o PC), **con webcam**.
+- **Nube:** sesión de claude.ai/code en un contenedor Linux, **sin webcam y sin pantalla**.
+
+Si hay dudas, la señal es `uname`: Linux con el entorno `larp-album-handtracking` es la nube. En macOS o Windows, es local.
+
+## Verificación común (sirve en ambos lugares)
+```bash
 python tests/test_gestures.py                  # → ALL GESTURE TESTS PASSED
 python tools/contact_sheet.py                  # → docs/contact_sheet.jpg (revisar visualmente)
 python tools/preview.py                        # → docs/preview.png (pipeline real con manos simuladas)
-xvfb-run -a python tools/smoke_main.py         # → main() returned cleanly after 95 frames
 ```
-- Sin `libEGL`, mediapipe falla al importar las Tasks.
-- Sin Xvfb, `cv2.imshow` no puede abrir ventana.
-- El frame de prueba (`tools/standin.py`) es la foto de la portada 02 en gris; no es la cámara de Juanjo.
+El frame de prueba (`tools/standin.py`) es la foto de la portada 02 en gris; no es la cámara de Juanjo.
+
+## Local (VS Code, con webcam)
+- Usar el entorno virtual del repo:
+  ```bash
+  python -m venv .venv
+  source .venv/bin/activate            # Windows: .venv\Scripts\activate
+  pip install -r requirements.txt
+  ```
+- **No** ejecutar `apt-get` ni Xvfb: no hacen falta y en Mac o Windows no existen.
+- La prueba real es `python main.py`: abre la webcam y una ventana. Juanjo prueba los gestos con sus manos. Cierra con `Q`.
+- `python tools/smoke_main.py` abre la ventana unos segundos y se cierra sola. Sirve para confirmar que `main()` corre sin errores.
+- En macOS, si la cámara no abre, VS Code necesita permiso en *Ajustes del Sistema → Privacidad y seguridad → Cámara*.
+
+## Nube (claude.ai/code, sin webcam)
+- El entorno `larp-album-handtracking` ya trae `libegl1`, `libgles2`, `xvfb`, las dependencias y los modelos. Si faltara algo:
+  ```bash
+  apt-get install -y libegl1 libgles2 xvfb
+  pip install -r requirements.txt
+  ```
+- Sin `libEGL`, mediapipe falla al importar las Tasks. Sin Xvfb, `cv2.imshow` no puede abrir ventana.
+- `python main.py` con webcam no es posible aquí. Para probar el loop real: `xvfb-run -a python tools/smoke_main.py` → `main() returned cleanly after 95 frames`.
+- Mandarle a Juanjo el contact sheet o el preview para que valide el look. Los gestos los confirma él en local.
 
 ## Git
 - Repo: `jjeap65/larp-album-handtracking`, público.
 - Juanjo pidió **commits directo a `main`**, sin PR.
-- No subir `models/*.task|*.tflite` (se descargan solos) ni `__pycache__`.
+- Hay dos lugares de trabajo: `git pull` antes de empezar y `git push` al terminar, para no pisar cambios.
+- No subir `models/*.task|*.tflite` (se descargan solos), `.venv/` ni `__pycache__`.
