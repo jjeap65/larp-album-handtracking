@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+*.part
+# Los modelos de MediaPipe se descargan solos en la primera ejecución.
+models/*.task
+models/*.tflite
