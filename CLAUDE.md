@@ -16,8 +16,10 @@ Pieza de arte digital interactivo de Juanjo con dos versiones que comparten el a
 ### Solo en la versión web
 - **Dos perfiles de gestos**, elegidos automáticamente según el dispositivo y cambiables con el botón *Modo*:
   - **escritorio**: el de Python
-  - **móvil**: la mano libre encuadra con **pulgar e índice** (las esquinas del rectángulo); un **toque** en la pantalla estampa; **mantener presionado 1,5 s** borra
-- Al tocar, si la mano se perdió hace menos de 0,5 s, se estampa el último encuadre válido.
+  - **móvil (táctil)**: **dos dedos sobre la pantalla** (pulgar e índice) son las esquinas del rectángulo y se pueden abrir, cerrar y mover; **al soltar los dos dedos** se estampa. Si se levanta uno, el rectángulo queda congelado hasta soltar el otro; `pointercancel` descarta.
+  - **móvil (con la mano)**: también se puede encuadrar con pulgar e índice frente a la cámara y estampar con un **toque** de un dedo. Si la mano se perdió hace menos de 0,5 s, se usa el último encuadre válido.
+  - **borrar en móvil**: **un dedo** quieto 1,5 s. El segundo dedo anula el toque y el borrado.
+- Los dedos se siguen por `pointerId` (`web/js/gestures/mobile.js`). El rectángulo táctil tiene prioridad sobre el de la mano.
 - **Orientación:** al girar el teléfono **todo se reacomoda**. El lienzo sigue la proporción de la pantalla (lado largo 1280), las cartas guardan su rect **normalizado** y se reubican en proporción, y cada estilo recompone su layout para el nuevo w×h.
 - **Cámara móvil:** frontal por defecto (en espejo), con botón para la trasera (sin espejo).
 

@@ -141,33 +141,59 @@ await step("escritorio: doble pellizco estampa 01→04 y las palmas abiertas bor
 });
 
 // 2) y 3) Móvil vertical → horizontal ----------------------------------------
-await step("móvil: encuadre + toque estampa, girar reubica, mantener presionado borra", async () => {
+await step("móvil: dos dedos estampan al soltar, encuadre + toque, girar reubica, presionar borra", async () => {
   const phone = { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
   const { page, problems } = await open(browser, phone, "mode=mobile");
   let s = await state(page);
   assert.ok(s.H > s.W, `lienzo vertical (${s.W}x${s.H})`);
 
-  // Encuadre con la mano (coordenadas del lienzo) y toque para estampar
-  const toCss = (x, y) => [(x * 393) / s.W, (y * 852) / s.H];
-  const frameAt = (x, y, k) => makeHand(FRAME, x, y, k);
-  const taps = [[300, 640, 150], [420, 1150, 120]];
-  for (const [x, y, k] of taps) {
-    await inject(page, [frameAt(x, y, k)]);
-    await frames(page, 3);
-    const [cx, cy] = toCss(60, 60);
-    await page.touchscreen.tap(cx, cy);
-    await frames(page, 3);
+  // Multitáctil real: Chromium convierte estos toques en pointer events con un id por dedo
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, pts = []) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  /** Dos dedos (px CSS): apoyar, abrir en 3 pasos hasta [a, b] y (opcional) soltar. */
+  async function twoFingers(a, b, release = true) {
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    await touch("touchStart", [mid.map((v) => v - 10), mid.map((v) => v + 10)]);
+    for (const k of [0.33, 0.66, 1]) {
+      const lerp = (p, q) => [q[0] + (p[0] - q[0]) * k, q[1] + (p[1] - q[1]) * k];
+      await touch("touchMove", [lerp(a, mid), lerp(b, mid)]);
+      await frames(page, 1);
+    }
+    if (release) await touch("touchEnd");
   }
+
+  // 1) Rectángulo táctil con dos dedos → al soltar se estampa con esa posición
+  await inject(page, []);
+  await twoFingers([40, 90], [230, 330]);
+  await frames(page, 3);
   s = await state(page);
-  assert.equal(s.cards.length, 2, `cartas tras 2 toques: ${s.cards.length}`);
-  // Más cartas con el hook para ver los 4 estilos en el collage
-  await page.evaluate(() => {
-    window.__albumLens.stamp([0.52, 0.06, 0.95, 0.3]);
-    window.__albumLens.stamp([0.08, 0.62, 0.6, 0.9]);
-  });
-  await inject(page, [frameAt(360, 980, 110)]);
-  await frames(page, 4);
+  assert.equal(s.cards.length, 1, `cartas tras soltar los dedos: ${s.cards.length}`);
+  const want = [40 / 393, 90 / 852, 230 / 393, 330 / 852];
+  s.cards[0].nrect.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.01, `nrect ${s.cards[0].nrect} ≈ ${want}`));
+  await twoFingers([210, 40], [370, 280]);
+  await frames(page, 3);
+  assert.equal((await state(page)).cards.length, 2);
+
+  // 2) Encuadre con la mano frente a la cámara + toque con un dedo (se mantiene)
+  await inject(page, [makeHand(FRAME, 420, 1150, 120)]);
+  await frames(page, 3);
+  await page.touchscreen.tap(30, 30);
+  await frames(page, 3);
+  await inject(page, []);
+  s = await state(page);
+  assert.equal(s.cards.length, 3, `cartas tras el toque con encuadre: ${s.cards.length}`);
+  await page.evaluate(() => window.__albumLens.stamp([0.5, 0.42, 0.95, 0.62]));
+
+  // Captura con un rectángulo táctil en vivo (dos dedos apoyados); luego se cancela
+  await twoFingers([90, 470], [300, 640], false);
+  await frames(page, 2);
+  s = await state(page);
+  assert.ok(s.rect, "rectángulo verde en vivo con dos dedos");
   await shot(page, "mobile_portrait.jpg");
+  await touch("touchCancel");
+  await frames(page, 2);
+  assert.equal((await state(page)).cards.length, 4, "cancelar no estampa");
   const before = await state(page);
 
   // Girar a horizontal

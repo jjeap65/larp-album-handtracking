@@ -110,7 +110,7 @@ Misma pieza en el navegador, con **dos perfiles de gestos**. Al abrir la página
 | Perfil | Rectángulo verde | Estampar | Borrar |
 |---|---|---|---|
 | **Escritorio** | yemas de los índices de ambas manos | doble pellizco | ambas palmas abiertas 1,5 s |
-| **Móvil** | pulgar e índice de la mano libre (encuadre) | **tocar la pantalla** | **mantener presionado 1,5 s** |
+| **Móvil** | **dos dedos sobre la pantalla** (pulgar e índice); también encuadrando con la mano frente a la cámara | **soltar los dos dedos** (con el encuadre de la mano: un toque) | **un dedo presionado 1,5 s** |
 
 - **Orientación:** al girar el teléfono todo se reacomoda. El lienzo pasa a horizontal o vertical, las cartas ya estampadas se reubican en proporción y cada portada recompone su arte para que textos y sticker se lean derechos.
 - **Cámara:** en móvil arranca la frontal (en espejo); el botón *⇄ Cámara* cambia a la trasera.

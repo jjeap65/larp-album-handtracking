@@ -32,10 +32,11 @@ const HOWTO = {
     <li><b>Pellizca con las dos manos</b> (índice + pulgar) para estampar el siguiente disco.</li>
     <li><b>Ambas palmas abiertas</b> y quietas 1,5 s borran el collage.</li>
     <li>Teclas: <b>Espacio</b> estampar · <b>C</b> limpiar · <b>F</b> pantalla completa · <b>D</b> landmarks.</li></ul>`,
-  mobile: `<div class="mode">PERFIL MÓVIL · UNA MANO</div><ul>
-    <li>Con la mano libre, <b>encuadra con pulgar e índice</b>: son las esquinas del rectángulo verde.</li>
-    <li><b>Toca la pantalla</b> con la mano que sostiene el teléfono para estampar el siguiente disco.</li>
-    <li><b>Mantén presionado 1,5 s</b> para borrar el collage.</li>
+  mobile: `<div class="mode">PERFIL MÓVIL · TÁCTIL</div><ul>
+    <li>Apoya <b>dos dedos en la pantalla</b> (pulgar e índice): son las esquinas del rectángulo verde. Ábrelos, ciérralos o muévelos.</li>
+    <li><b>Al soltar los dos dedos</b> se estampa el siguiente disco.</li>
+    <li>También puedes <b>encuadrar con la mano</b> frente a la cámara y <b>tocar la pantalla</b> para estampar.</li>
+    <li><b>Un dedo presionado 1,5 s</b> borra el collage.</li>
     <li>Gira el teléfono cuando quieras: todo se reacomoda.</li></ul>`,
 };
 
@@ -212,7 +213,7 @@ class App {
     else if (ev === "reset") {
       this.collage.clear();
       toast("Collage borrado");
-    } else if (ev === "hint") toast("Encuadra con pulgar e índice y luego toca la pantalla");
+    } else if (ev === "hint") toast("Apoya dos dedos en la pantalla para dibujar el rectángulo");
   }
 
   /** Rectángulo para estampar con teclado: el último verde o uno centrado. */
@@ -231,20 +232,21 @@ class App {
     const nowS = () => performance.now() / 1000;
     const mobile = () => (this.profile === "mobile" ? this.gestures : null);
 
+    // Cada dedo es un puntero distinto (pointerId): dos dedos = rectángulo táctil
     stage.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       const [x, y] = toCanvas(e);
-      mobile()?.pointerDown(x, y, nowS(), this.W / window.innerWidth);
+      mobile()?.pointerDown(e.pointerId, x, y, nowS(), this.W / window.innerWidth);
     });
     stage.addEventListener("pointermove", (e) => {
       const [x, y] = toCanvas(e);
-      mobile()?.pointerMove(x, y);
+      mobile()?.pointerMove(e.pointerId, x, y);
     });
     stage.addEventListener("pointerup", (e) => {
       const [x, y] = toCanvas(e);
-      mobile()?.pointerUp(x, y, nowS());
+      mobile()?.pointerUp(e.pointerId, x, y, nowS());
     });
-    stage.addEventListener("pointercancel", () => mobile()?.pointerCancel());
+    stage.addEventListener("pointercancel", (e) => mobile()?.pointerCancel(e.pointerId));
     stage.addEventListener("contextmenu", (e) => e.preventDefault());
 
     window.addEventListener("keydown", (e) => {
@@ -275,7 +277,7 @@ class App {
     this.gestures = this.makeGestures();
     this.updateToolbar();
     await this.vision?.setNumHands(profile === "mobile" ? 1 : 2);
-    toast(profile === "mobile" ? "Perfil móvil: encuadra con pulgar e índice y toca" : "Perfil escritorio: dos manos, doble pellizco");
+    toast(profile === "mobile" ? "Perfil móvil: dos dedos en la pantalla y suelta para estampar" : "Perfil escritorio: dos manos, doble pellizco");
   }
 
   updateToolbar() {
